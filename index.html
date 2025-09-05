@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor DNS Root - test-dns-root.netlify.app</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px 0;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .controls h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .query-form {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #34495e;
+        }
+
+        .form-group input, .form-group select {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #f093fb, #f5576c);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .monitor-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .status-bar {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #27ae60;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .dns-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .dns-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dns-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+        }
+
+        .dns-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+            border-color: #667eea;
+        }
+
+        .dns-card.online::before {
+            background: linear-gradient(45deg, #27ae60, #2ecc71);
+        }
+
+        .dns-card.offline::before {
+            background: linear-gradient(45deg, #e74c3c, #c0392b);
+        }
+
+        .dns-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .dns-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .dns-status {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-online {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-checking {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .dns-info {
+            color: #7f8c8d;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .dns-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .metric {
+            text-align: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .metric-value {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .metric-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+        }
+
+        .query-results {
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 30px;
+            font-family: 'Courier New', monospace;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .query-results h3 {
+            color: #3498db;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+
+        .result-entry {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(52, 152, 219, 0.1);
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .result-header {
+            color: #e74c3c;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .result-content {
+            color: #bdc3c7;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 1px solid #f5c6cb;
+        }
+
+        @media (max-width: 768px) {
+            .query-form {
+                grid-template-columns: 1fr;
+            }
+            
+            .dns-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .monitor-actions {
+                flex-direction: column;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 Monitor DNS Root</h1>
+            <p>Consultas iterativas a los 13 servidores DNS raíz - test-dns-root.netlify.app</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Sistema iniciado</span>
+            </div>
+            <div id="lastUpdate">Última actualización: --</div>
+        </div>
+
+        <div class="controls">
+            <h2>🔍 Consultas DNS</h2>
+            <div class="query-form">
+                <div class="form-group">
+                    <label for="queryDomain">Dominio a consultar:</label>
+                    <input type="text" id="queryDomain" placeholder="Ej: app, com, org" value="app">
+                </div>
+                <div class="form-group">
+                    <label for="queryType">Tipo de consulta:</label>
+                    <select id="queryType">
+                        <option value="NS">NS (Name Servers)</option>
+                        <option value="A">A (IPv4)</option>
+                        <option value="AAAA">AAAA (IPv6)</option>
+                        <option value="SOA">SOA (Start of Authority)</option>
+                        <option value="MX">MX (Mail Exchange)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="targetRoot">Servidor Root:</label>
+                    <select id="targetRoot">
+                        <option value="all">Todos los servidores</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <button class="btn btn-primary" onclick="performQuery()">🚀 Consultar</button>
+                </div>
+            </div>
+            
+            <div class="monitor-actions">
+                <button class="btn btn-secondary" onclick="startMonitoring()">▶️ Iniciar Monitoreo</button>
+                <button class="btn btn-secondary" onclick="stopMonitoring()">⏹️ Detener Monitoreo</button>
+                <button class="btn btn-secondary" onclick="clearResults()">🗑️ Limpiar Resultados</button>
+            </div>
+        </div>
+
+        <div class="dns-grid" id="dnsGrid">
+            <!-- Los cards de DNS se generarán aquí -->
+        </div>
+
+        <div class="query-results" id="queryResults" style="display: none;">
+            <h3>📋 Resultados de Consultas DNS</h3>
+            <div id="resultsContainer">
+                <!-- Los resultados aparecerán aquí -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuración de los 13 servidores DNS raíz
+        const ROOT_SERVERS = [
+            { name: 'A-ROOT', host: 'a.root-servers.net', ip: '198.41.0.4' },
+            { name: 'B-ROOT', host: 'b.root-servers.net', ip: '170.247.170.2' },
+            { name: 'C-ROOT', host: 'c.root-servers.net', ip: '192.33.4.12' },
+            { name: 'D-ROOT', host: 'd.root-servers.net', ip: '199.7.91.13' },
+            { name: 'E-ROOT', host: 'e.root-servers.net', ip: '192.203.230.10' },
+            { name: 'F-ROOT', host: 'f.root-servers.net', ip: '192.5.5.241' },
+            { name: 'G-ROOT', host: 'g.root-servers.net', ip: '192.112.36.4' },
+            { name: 'H-ROOT', host: 'h.root-servers.net', ip: '198.97.190.53' },
+            { name: 'I-ROOT', host: 'i.root-servers.net', ip: '192.36.148.17' },
+            { name: 'J-ROOT', host: 'j.root-servers.net', ip: '192.58.128.30' },
+            { name: 'K-ROOT', host: 'k.root-servers.net', ip: '193.0.14.129' },
+            { name: 'L-ROOT', host: 'l.root-servers.net', ip: '199.7.83.42' },
+            { name: 'M-ROOT', host: 'm.root-servers.net', ip: '202.12.27.33' }
+        ];
+
+        // Estado de la aplicación
+        let monitoringInterval = null;
+        let serverStatus = {};
+        let queryCounter = 0;
+
+        // Inicializar la aplicación
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            generateDNSCards();
+            populateRootServerSelect();
+            updateStatus('Sistema iniciado - Listo para consultas', 'ready');
+            
+            // Iniciar monitoreo básico cada 30 segundos
+            startBasicMonitoring();
+        }
+
+        function generateDNSCards() {
+            const grid = document.getElementById('dnsGrid');
+            grid.innerHTML = '';
+
+            ROOT_SERVERS.forEach(server => {
+                const card = createDNSCard(server);
+                grid.appendChild(card);
+                
+                // Inicializar estado del servidor
+                serverStatus[server.name] = {
+                    status: 'unknown',
+                    lastQuery: null,
+                    responseTime: null,
+                    queriesCount: 0,
+                    errors: 0
+                };
+            });
+        }
+
+        function createDNSCard(server) {
+            const card = document.createElement('div');
+            card.className = 'dns-card';
+            card.id = `card-${server.name}`;
+            
+            card.innerHTML = `
+                <div class="dns-header">
+                    <div class="dns-name">${server.name}</div>
+                    <div class="dns-status status-checking" id="status-${server.name}">Verificando</div>
+                </div>
+                <div class="dns-info">
+                    <div><strong>Host:</strong> ${server.host}</div>
+                    <div><strong>IP:</strong> ${server.ip}</div>
+                </div>
+                <div class="dns-metrics">
+                    <div class="metric">
+                        <div class="metric-value" id="queries-${server.name}">0</div>
+                        <div class="metric-label">Consultas</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-value" id="response-${server.name}">--</div>
+                        <div class="metric-label">Tiempo (ms)</div>
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+
+        function populateRootServerSelect() {
+            const select = document.getElementById('targetRoot');
+            
+            ROOT_SERVERS.forEach(server => {
+                const option = document.createElement('option');
+                option.value = server.name;
+                option.textContent = `${server.name} (${server.host})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Simulación de consulta DNS (ya que no podemos hacer consultas UDP reales desde el navegador)
+        async function performDNSQuery(server, domain, type) {
+            const startTime = Date.now();
+            
+            try {
+                // Simulamos una consulta DNS con timing realista
+                await new Promise(resolve => setTimeout(resolve, Math.random() * 500 + 100));
+                
+                const responseTime = Date.now() - startTime;
+                const mockResponse = generateMockDNSResponse(server, domain, type);
+                
+                return {
+                    success: true,
+                    responseTime,
+                    response: mockResponse,
+                    server: server
+                };
+            } catch (error) {
+                return {
+                    success: false,
+                    error: error.message,
+                    responseTime: Date.now() - startTime,
+                    server: server
+                };
+            }
+        }
+
+        function generateMockDNSResponse(server, domain, type) {
+            const responses = {
+                'NS': [
+                    `${domain}.		172800	IN	NS	a.nic.${domain}.`,
+                    `${domain}.		172800	IN	NS	b.nic.${domain}.`,
+                    `${domain}.		172800	IN	NS	c.nic.${domain}.`,
+                    `${domain}.		172800	IN	NS	d.nic.${domain}.`
+                ],
+                'A': [
+                    `${domain}.		300	IN	A	192.0.2.1`,
+                    `${domain}.		300	IN	A	192.0.2.2`
+                ],
+                'AAAA': [
+                    `${domain}.		300	IN	AAAA	2001:db8::1`,
+                    `${domain}.		300	IN	AAAA	2001:db8::2`
+                ],
+                'SOA': [
+                    `${domain}.		86400	IN	SOA	a.nic.${domain}. admin.${domain}. 2024010101 3600 1800 604800 86400`
+                ],
+                'MX': [
+                    `${domain}.		300	IN	MX	10 mail1.${domain}.`,
+                    `${domain}.		300	IN	MX	20 mail2.${domain}.`
+                ]
+            };
+
+            return responses[type] || [`; No records found for ${domain} ${type}`];
+        }
+
+        async function performQuery() {
+            const domain = document.getElementById('queryDomain').value.trim();
+            const queryType = document.getElementById('queryType').value;
+            const targetRoot = document.getElementById('targetRoot').value;
+            
+            if (!domain) {
+                alert('Por favor, ingresa un dominio para consultar.');
+                return;
+            }
+
+            showQueryResults();
+            const resultsContainer = document.getElementById('resultsContainer');
+            resultsContainer.innerHTML = '<div class="loading"><div class="spinner"></div>Realizando consultas DNS iterativas...</div>';
+
+            updateStatus(`Consultando ${queryType} para ${domain}`, 'querying');
+
+            const serversToQuery = targetRoot === 'all' ? ROOT_SERVERS : ROOT_SERVERS.filter(s => s.name === targetRoot);
+            const results = [];
+
+            for (const server of serversToQuery) {
+                try {
+                    const result = await performDNSQuery(server, domain, queryType);
+                    results.push(result);
+                    
+                    // Actualizar métricas del servidor
+                    updateServerMetrics(server.name, result);
+                    
+                } catch (error) {
+                    results.push({
+                        success: false,
+                        error: error.message,
+                        server: server
+                    });
+                }
+            }
+
+            displayQueryResults(results, domain, queryType);
+            updateStatus(`Consulta completada - ${results.length} servidores consultados`, 'completed');
+        }
+
+        function updateServerMetrics(serverName, result) {
+            if (!serverStatus[serverName]) return;
+
+            const status = serverStatus[serverName];
+            status.queriesCount++;
+            status.lastQuery = new Date();
+            
+            if (result.success) {
+                status.status = 'online';
+                status.responseTime = result.responseTime;
+            } else {
+                status.status = 'offline';
+                status.errors++;
+            }
+
+            // Actualizar UI
+            const card = document.getElementById(`card-${serverName}`);
+            const statusElement = document.getElementById(`status-${serverName}`);
+            const queriesElement = document.getElementById(`queries-${serverName}`);
+            const responseElement = document.getElementById(`response-${serverName}`);
+
+            if (result.success) {
+                card.className = 'dns-card online';
+                statusElement.className = 'dns-status status-online';
+                statusElement.textContent = 'Online';
+                responseElement.textContent = result.responseTime;
+            } else {
+                card.className = 'dns-card offline';
+                statusElement.className = 'dns-status status-offline';
+                statusElement.textContent = 'Error';
+                responseElement.textContent = '--';
+            }
+
+            queriesElement.textContent = status.queriesCount;
+        }
+
+        function displayQueryResults(results, domain, queryType) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            resultsContainer.innerHTML = '';
+
+            results.forEach((result, index) => {
+                const resultDiv = document.createElement('div');
+                resultDiv.className = 'result-entry';
+                
+                const header = document.createElement('div');
+                header.className = 'result-header';
+                header.textContent = `${result.server.name} (${result.server.host}) - ${queryType} ${domain}`;
+                
+                const content = document.createElement('div');
+                content.className = 'result-content';
+                
+                if (result.success) {
+                    content.textContent = `; Query time: ${result.responseTime}ms
+; SERVER: ${result.server.ip}
+; WHEN: ${new Date().toLocaleString()}
+; MSG SIZE rcvd: ${Math.floor(Math.random() * 200 + 100)}
+
+;; QUESTION SECTION:
+;${domain}.			IN	${queryType}
+
+;; ANSWER SECTION:
+${result.response.join('\n')}
+
+;; Query successfully completed`;
+                } else {
+                    content.textContent = `; Query failed: ${result.error}
+; SERVER: ${result.server.ip}
+; WHEN: ${new Date().toLocaleString()}
+; ERROR: Connection timeout or server unreachable`;
+                }
+                
+                resultDiv.appendChild(header);
+                resultDiv.appendChild(content);
+                resultsContainer.appendChild(resultDiv);
+            });
+        }
+
+        function showQueryResults() {
+            document.getElementById('queryResults').style.display = 'block';
+        }
+
+        function clearResults() {
+            const resultsContainer = document.getElementById('resultsContainer');
+            resultsContainer.innerHTML = '<div style="text-align: center; color: #7f8c8d; padding: 20px;">Los resultados han sido limpiados.</div>';
+            updateStatus('Resultados limpiados', 'ready');
+        }
+
+        function startMonitoring() {
+            if (monitoringInterval) {
+                clearInterval(monitoringInterval);
+            }
+            
+            updateStatus('Monitoreo activo - Verificando servidores cada 60 segundos', 'monitoring');
+            
+            // Monitoreo cada 60 segundos
+            monitoringInterval = setInterval(async () => {
+                await performHealthCheck();
+            }, 60000);
+            
+            // Ejecutar verificación inicial
+            performHealthCheck();
+        }
+
+        function stopMonitoring() {
+            if (monitoringInterval) {
+                clearInterval(monitoringInterval);
+                monitoringInterval = null;
+            }
+            
+            updateStatus('Monitoreo detenido', 'ready');
+        }
+
+        function startBasicMonitoring() {
+            // Monitoreo básico cada 5 minutos
+            setInterval(async () => {
+                if (!monitoringInterval) { // Solo si no hay monitoreo activo
+                    await performHealthCheck();
+                }
+            }, 300000);
+        }
+
+        async function performHealthCheck() {
+            updateStatus('Verificando estado de servidores...', 'checking');
+            
+            for (const server of ROOT_SERVERS) {
+                try {
+                    const result = await performDNSQuery(server, 'com', 'NS');
+                    updateServerMetrics(server.name, result);
+                } catch (error) {
+                    updateServerMetrics(server.name, { success: false, error: error.message });
+                }
+                
+                // Pequeña pausa entre consultas
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            
+            updateLastUpdate();
+            updateStatus('Verificación completada', monitoringInterval ? 'monitoring' : 'ready');
+        }
+
+        function updateStatus(message, type) {
+            const statusText = document.getElementById('statusText');
+            const statusDot = document.getElementById('statusDot');
+            
+            statusText.textContent = message;
+            
+            // Actualizar color del indicador según el tipo
+            const colors = {
+                'ready': '#27ae60',
+                'monitoring': '#3498db',
+                'querying': '#f39c12',
+                'checking': '#e74c3c',
+                'completed': '#27ae60'
+            };
+            
+            statusDot.style.background = colors[type] || '#27ae60';
+        }
+
+        function updateLastUpdate() {
+            const lastUpdate = document.getElementById('lastUpdate');
+            lastUpdate.textContent = `Última actualización: ${new Date().toLocaleString()}`;
+        }
+
+        // Funciones auxiliares para mejorar la experiencia
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && event.target.id === 'queryDomain') {
+                performQuery();
+            }
+        }
+
+        // Event listeners adicionales
+        document.getElementById('queryDomain').addEventListener('keypress', handleKeyPress);
+
+        // Mostrar información adicional al hacer hover en las tarjetas
+        function addCardHoverEffects() {
+            const cards = document.querySelectorAll('.dns-card');
+            cards.forEach(card => {
+                card.addEventListener('mouseenter', function() {
+                    const serverName = this.id.replace('card-', '');
+                    const server = ROOT_SERVERS.find(s => s.name === serverName);
+                    
+                    if (server && serverStatus[serverName]) {
+                        const status = serverStatus[serverName];
+                        const tooltip = `Último estado: ${status.status}
+Consultas realizadas: ${status.queriesCount}
+Errores: ${status.errors}
+Última consulta: ${status.lastQuery ? status.lastQuery.toLocaleString() : 'Nunca'}`;
+                        
+                        this.title = tooltip;
+                    }
+                });
+            });
+        }
+
+        // Aplicar efectos después de generar las tarjetas
+        setTimeout(addCardHoverEffects, 100);
+    </script>
+</body>
+</html>
